@@ -476,7 +476,7 @@ const CONTEST_CONFIG = {
   contestId: "contest_nov_2026",              // Change this ID for each new contest so entries start fresh
   theme: "General",              // Contest theme
   endDate: "2026-12-14T23:59:59",             // Deadline (YYYY-MM-DDTHH:MM:SS local time)
-  initialPot: 20,                             // Starting pot amount in dollars (e.g., 50 = $50.00)
+  initialPot: 40,                             // Starting pot amount in dollars (e.g., 50 = $50.00)
   entryFee: 1                                 // Entry fee in dollars (e.g., 5 = $5.00)
 };
 // ============================================================
@@ -517,7 +517,7 @@ document.addEventListener("DOMContentLoaded", function() {
   document.getElementById("rule-deadline-date").textContent = formattedDeadline;
 
   const feeFormatted = formatMoney(CONTEST_CONFIG.entryFee);
-  document.getElementById("entry-fee-badge").textContent = `Entry Fee: ${feeFormatted} • Grows with every submission`;
+  document.getElementById("entry-fee-badge").textContent = `Entry Fee: ${feeFormatted} • Pot grows with every submission`;
   document.getElementById("form-fee-text").textContent = feeFormatted;
   document.getElementById("btn-fee-text").textContent = feeFormatted;
 

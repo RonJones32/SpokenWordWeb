@@ -38,6 +38,10 @@
       {
         "source": "**",
         "destination": "/index.html"
+      },
+      {
+        "source": "contests",
+        "destination": "/contests.html"
       }
     ]
   }

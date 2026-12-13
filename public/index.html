@@ -394,6 +394,40 @@ footer {
   font-size: 0.85rem;
   border-top: 1px solid var(--card-border);
 }
+
+/* Search Pagination */
+.results-count {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  margin-bottom: 12px;
+}
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 24px;
+}
+.page-btn {
+  min-width: 38px;
+  padding: 8px 12px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  color: var(--text-primary);
+  border-radius: 10px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.page-btn:hover:not(:disabled) { border-color: var(--accent); }
+.page-btn.active {
+  background: var(--accent);
+  color: #000;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.page-btn:disabled { opacity: 0.4; cursor: default; }
+.page-ellipsis { color: var(--text-secondary); padding: 8px 4px; }
 </style>
 </head>
 <body>
@@ -436,7 +470,6 @@ footer {
       <h2 style="color: #ffffff;">About <span>SpokenWords</span></h2>
       <p style="color: #ffffff;">SpokenWords combines the art of written verse with the intimate power of human speech. Whether you are an experienced poet looking to share your creative work or an appreciative listener seeking deep, authentic expression, our platform offers a sanctuary designed specifically for the lyrical community.</p>
     </div>
-  </section>
 
     <!-- FEATURED SECTIONS -->
     <div id="home-loading" class="spinner"></div>
@@ -461,6 +494,7 @@ footer {
       </div>
 
     </div>
+    </section>
 
   <!-- 2. SEARCH VIEW -->
   <section id="search-view" class="view">
@@ -473,7 +507,9 @@ footer {
       <button class="filter-tab" data-filter="poems">Poems</button>
       <button class="filter-tab" data-filter="venues">Venues</button>
     </div>
+    <div id="search-count" class="results-count"></div>
     <div id="search-results" class="cards-grid"></div>
+    <div id="search-pagination" class="pagination"></div>
   </section>
 
   <!-- 3. POEM READER VIEW -->
@@ -752,10 +788,14 @@ document.addEventListener("DOMContentLoaded", function() {
       performSearch(e.target.value);
     });
 
+     const PAGE_SIZE = 10;
+    const countEl = document.getElementById("search-count");
+    const paginationEl = document.getElementById("search-pagination");
+    let currentMatches = [];
+    let currentPage = 1;
+
     function performSearch(query) {
       const q = query.toLowerCase().trim();
-      resultsContainer.innerHTML = "";
-
       let matches = [];
       if (currentFilter === "all" || currentFilter === "poets") {
         matches.push(...cachedMasterData.poets.filter(p => p.name.toLowerCase().includes(q) || p.bio.toLowerCase().includes(q)));
@@ -766,30 +806,89 @@ document.addEventListener("DOMContentLoaded", function() {
       if (currentFilter === "all" || currentFilter === "venues") {
         matches.push(...cachedMasterData.venues.filter(v => v.name.toLowerCase().includes(q) || v.address.toLowerCase().includes(q)));
       }
+      currentMatches = matches;
+      currentPage = 1;
+      renderPage();
+    }
 
-      if (matches.length === 0) {
+    function renderPage() {
+      resultsContainer.innerHTML = "";
+      paginationEl.innerHTML = "";
+      countEl.textContent = "";
+
+      if (currentMatches.length === 0) {
         resultsContainer.innerHTML = "<p style='color:var(--text-secondary); grid-column: 1/-1; text-align:center;'>No matching results found.</p>";
         return;
       }
 
-      matches.forEach(item => {
-        const card = document.createElement("div");
-        card.className = "item-card";
-        if (item.type === "poet") {
-          card.onclick = () => window.location.href = `/profile/${item.uid}`;
-          card.innerHTML = `<div><h4><a href="/profile/${item.uid}">${item.name}</a></h4><p>${item.bio}</p></div>`;
-        } else if (item.type === "poem") {
-          card.onclick = () => window.location.href = `/poem/${item.authorUid}/${encodeURIComponent(item.title)}`;
-          card.innerHTML = `<div><h4><a href="/poem/${item.authorUid}/${encodeURIComponent(item.title)}">${item.title}</a></h4><p>Poem by ${item.authorName}</p></div>`;
-        } else if (item.type === "venue") {
-          card.onclick = () => window.location.href = `/venue/${item.id}`;
-          card.innerHTML = `<div><h4><a href="/venue/${item.id}">📍 ${item.name}</a></h4><p>${item.address}</p></div>`;
+      const totalPages = Math.ceil(currentMatches.length / PAGE_SIZE);
+      const start = (currentPage - 1) * PAGE_SIZE;
+      const pageItems = currentMatches.slice(start, start + PAGE_SIZE);
+
+      countEl.textContent = `Showing ${start + 1}–${start + pageItems.length} of ${currentMatches.length} results`;
+      pageItems.forEach(item => resultsContainer.appendChild(buildCard(item)));
+      renderPagination(totalPages);
+    }
+
+    function buildCard(item) {
+      const card = document.createElement("div");
+      card.className = "item-card";
+      if (item.type === "poet") {
+        card.onclick = () => window.location.href = `/profile/${item.uid}`;
+        card.innerHTML = `<div><h4><a href="/profile/${item.uid}">${item.name}</a></h4><p>${item.bio}</p></div>`;
+      } else if (item.type === "poem") {
+        card.onclick = () => window.location.href = `/poem/${item.authorUid}/${encodeURIComponent(item.title)}`;
+        card.innerHTML = `<div><h4><a href="/poem/${item.authorUid}/${encodeURIComponent(item.title)}">${item.title}</a></h4><p>Poem by ${item.authorName}</p></div>`;
+      } else if (item.type === "venue") {
+        card.onclick = () => window.location.href = `/venue/${item.id}`;
+        card.innerHTML = `<div><h4><a href="/venue/${item.id}">📍 ${item.name}</a></h4><p>${item.address}</p></div>`;
+      }
+      return card;
+    }
+
+    function renderPagination(totalPages) {
+      if (totalPages <= 1) return;
+
+      const addButton = (label, page, { disabled = false, active = false } = {}) => {
+        const btn = document.createElement("button");
+        btn.className = "page-btn" + (active ? " active" : "");
+        btn.textContent = label;
+        btn.disabled = disabled;
+        btn.addEventListener("click", () => {
+          currentPage = page;
+          renderPage();
+          searchView.scrollIntoView({ behavior: "smooth" });
+        });
+        paginationEl.appendChild(btn);
+      };
+
+      addButton("‹ Prev", currentPage - 1, { disabled: currentPage === 1 });
+      getPageNumbers(totalPages).forEach(p => {
+        if (p === "…") {
+          const span = document.createElement("span");
+          span.className = "page-ellipsis";
+          span.textContent = "…";
+          paginationEl.appendChild(span);
+        } else {
+          addButton(p, p, { active: p === currentPage });
         }
-        resultsContainer.appendChild(card);
       });
+      addButton("Next ›", currentPage + 1, { disabled: currentPage === totalPages });
+    }
+
+    // e.g. 1 … 4 5 6 … 20 — keeps the bar short when there are many pages
+    function getPageNumbers(total) {
+      if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+      const pages = [1];
+      const start = Math.max(2, currentPage - 1);
+      const end = Math.min(total - 1, currentPage + 1);
+      if (start > 2) pages.push("…");
+      for (let i = start; i <= end; i++) pages.push(i);
+      if (end < total - 1) pages.push("…");
+      pages.push(total);
+      return pages;
     }
   }
-
 
   // --- POEM READER ---
   function loadPoem(authorUid, title) {
